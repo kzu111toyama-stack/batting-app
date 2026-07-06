@@ -1,6 +1,6 @@
 // バッティング採点アプリ Service Worker
 // アプリ本体・AIライブラリ・AIモデルをキャッシュして、圏外のグラウンドでも動くようにする
-const CACHE = 'batting-app-v2';
+const CACHE = 'batting-app-v3';
 const SHELL = [
   './',
   './index.html',
@@ -36,6 +36,18 @@ self.addEventListener('fetch', e => {
     u.includes('kaggle') ||
     u.includes('storage.googleapis.com');
   if (!cacheable) return;
+  // アプリ本体(HTML)は「まずネットで最新を取り、圏外ならキャッシュ」= 更新がすぐ届く
+  if (e.request.mode === 'navigate' || e.request.destination === 'document') {
+    e.respondWith(
+      fetch(e.request).then(res => {
+        const copy = res.clone();
+        caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
+        return res;
+      }).catch(() => caches.match(e.request))
+    );
+    return;
+  }
+  // AIライブラリ・モデル・画像などは「キャッシュ優先」= 圏外でも高速起動
   e.respondWith(
     caches.match(e.request).then(hit =>
       hit ||

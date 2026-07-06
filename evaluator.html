@@ -330,7 +330,7 @@ input[type="file"]{display:none}
 
 <header>
   <span style="font-size:22px">⚾</span>
-  <div><h1>バッティング評価アプリ v2.0</h1><span class="subtitle">鴻江理論 × AI自動評価 × スイング解析連携</span></div>
+  <div><h1>バッティング評価アプリ v2.1</h1><span class="subtitle">鴻江理論 × AI自動評価 × スイング解析連携</span></div>
   <button onclick="openHistoryModal()" style="margin-left:auto;background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:7px;padding:6px 13px;font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:5px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.25)'" onmouseout="this.style.background='rgba(255,255,255,.15)'">📈 成長記録</button>
   <span class="date-badge" id="currentDate"></span>
 </header>
@@ -430,7 +430,7 @@ input[type="file"]{display:none}
         </label>
         <input type="file" id="fileInput" accept="video/*" onchange="if(this.files[0])loadVideo(this.files[0])">
         <div class="video-wrap" id="videoWrap">
-          <video id="videoElement" playsinline></video>
+          <video id="videoElement" playsinline muted></video>
           <canvas id="skeletonCanvas"></canvas>
           <div class="analyze-overlay" id="analyzeOverlay">
             <div class="analyze-icon">🤖</div>
@@ -2032,8 +2032,20 @@ function loadVideo(file){
   videoEl.src=URL.createObjectURL(file);
   videoEl.load();
   // iPhone(Safari)対策: 再生するまで1コマ目が描画されず真っ黒に見えるため、
-  // 読み込み完了後にわずかにシークして最初のフレームを表示させる
-  videoEl.addEventListener('loadedmetadata',()=>{try{videoEl.currentTime=0.01;}catch(e){}},{once:true});
+  // 読み込み完了後に一瞬だけ無音再生→停止して最初のフレームを確実に描画させる
+  videoEl.addEventListener('loadedmetadata',()=>{
+    videoEl.muted=true;
+    const p=videoEl.play();
+    if(p&&p.then){
+      p.then(()=>setTimeout(()=>{videoEl.pause();try{videoEl.currentTime=0.05;}catch(e){}},200))
+       .catch(()=>{try{videoEl.currentTime=0.05;}catch(e){}});
+    }
+  },{once:true});
+  // 読み込めない形式の場合はメッセージを出す（原因の切り分け用）
+  videoEl.addEventListener('error',()=>{
+    const code=videoEl.error?videoEl.error.code:'不明';
+    alert('⚠️ この動画を読み込めませんでした（エラーコード: '+code+'）。\n形式が対応していない可能性があります。別の動画でお試しください。');
+  },{once:true});
   document.getElementById('videoWrap').style.display='block';
   document.getElementById('uploadArea').style.display='none';
   document.getElementById('changeVideoBtn').style.display='inline-flex';
