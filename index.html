@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>バッティング採点アプリ</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#134e4a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Helvetica Neue',Arial,'Hiragino Kaku Gothic ProN','Meiryo',sans-serif;background:linear-gradient(160deg,#134e4a,#0f2e2b);color:#fff;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:20px}
+h1{font-size:22px;text-align:center}
+.sub{color:#99f6e4;font-size:13px;text-align:center;margin-top:-8px}
+.btn{display:block;width:100%;max-width:340px;background:rgba(255,255,255,.1);border:2px solid #2dd4bf;border-radius:14px;padding:20px 18px;color:#fff;text-decoration:none;text-align:center;transition:background .15s}
+.btn:active{background:rgba(45,212,191,.25)}
+.btn .t{font-size:18px;font-weight:800}
+.btn .d{font-size:12px;color:#99f6e4;margin-top:4px}
+.note{font-size:11px;color:#5eead4;text-align:center;max-width:340px;line-height:1.7}
+</style>
+</head>
+<body>
+<div style="font-size:52px">⚾</div>
+<h1>バッティング採点アプリ</h1>
+<div class="sub">動画を撮ってAIが自動採点</div>
+<a class="btn" href="scorer.html">
+  <div class="t">⭐ シンプル採点</div>
+  <div class="d">100点満点・誰でも使えるかんたん採点</div>
+</a>
+<a class="btn" href="evaluator.html">
+  <div class="t">💪 鴻江理論版</div>
+  <div class="d">うで体/あし体のタイプ別詳細評価</div>
+</a>
+<div class="note">
+  📱 ホーム画面に追加しておくとアプリのように使えます（共有ボタン → ホーム画面に追加）<br>
+  📶 一度開いておけば、電波の弱い場所でも動きます
+</div>
+<script>
+if('serviceWorker' in navigator && location.protocol==='https:'){navigator.serviceWorker.register('sw.js');}
+</script>
+</body>
+</html>

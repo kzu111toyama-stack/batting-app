@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>バッティング採点アプリ（シンプル版）</title>
+<style>
+:root{--bg:#f1f5f9;--card:#fff;--text:#0f172a;--subtext:#64748b;--border:#e2e8f0;--accent:#0d9488;--r:10px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Helvetica Neue',Arial,'Hiragino Kaku Gothic ProN','Meiryo',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+header{background:linear-gradient(135deg,#134e4a,#0f766e);color:#fff;padding:12px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:18px;font-weight:700}
+.subtitle{font-size:12px;opacity:.75}
+.date-badge{font-size:12px;opacity:.7}
+.hdr-btn{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:7px;padding:6px 13px;font-size:12px;font-weight:600;cursor:pointer}
+.hdr-btn:hover{background:rgba(255,255,255,.25)}
+.player-bar{background:#134e4a;border-bottom:1px solid #115e59;padding:8px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.player-bar .pb-group{display:flex;align-items:center;gap:6px}
+.player-bar label{color:#99f6e4;font-size:11px;white-space:nowrap}
+.player-bar input,.player-bar select{background:#0f2e2b;border:1px solid #115e59;color:#e2e8f0;border-radius:6px;padding:5px 9px;font-size:13px;outline:none}
+.player-bar input:focus,.player-bar select:focus{border-color:#2dd4bf}
+.player-bar input::placeholder{color:#5eead4;opacity:.5}
+.app-container{display:grid;grid-template-columns:1fr 440px;gap:14px;padding:14px;max-width:1400px;margin:0 auto}
+@media(max-width:900px){
+  .app-container{grid-template-columns:1fr;padding:10px}
+  .eval-panel{max-height:none;overflow-y:visible}
+  header h1{font-size:15px}
+  .player-bar{padding:8px 10px;gap:8px}
+  .player-bar input,.player-bar select{font-size:16px} /* iOSのズーム防止 */
+}
+.card{background:var(--card);border-radius:var(--r);box-shadow:0 1px 3px rgba(0,0,0,.07);overflow:hidden}
+.card-header{padding:10px 14px;background:#f8fafc;border-bottom:1px solid var(--border);font-weight:600;font-size:13px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.card-body{padding:14px}
+.upload-area{border:2px dashed #cbd5e1;border-radius:8px;padding:40px 20px;text-align:center;cursor:pointer;background:#f8fafc;transition:all .2s}
+.upload-area:hover{border-color:var(--accent);background:#f0fdfa}
+.upload-icon{font-size:38px;margin-bottom:10px}
+.upload-text{color:var(--subtext);font-size:13px;line-height:1.8}
+.video-wrap{position:relative;border-radius:8px;overflow:hidden;background:#000;display:none}
+#videoElement{width:100%;max-height:420px;object-fit:contain;display:block}
+#skeletonCanvas{position:absolute;top:0;left:0;pointer-events:none;width:100%;height:100%}
+.analyze-overlay{position:absolute;inset:0;background:rgba(0,0,0,.78);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:10}
+.analyze-icon{font-size:38px;animation:pulse 1.2s infinite}
+.analyze-status{color:#fff;font-size:14px;font-weight:600}
+.analyze-sub{color:#94a3b8;font-size:12px}
+.analyze-prog-wrap{width:220px;height:6px;background:#334155;border-radius:3px;overflow:hidden}
+.analyze-prog-bar{height:100%;background:#2dd4bf;width:0%;transition:width .4s}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.video-controls{background:#134e4a;border-radius:8px;padding:12px;display:none;flex-direction:column;gap:10px}
+.video-controls.visible{display:flex}
+.progress-bar-wrap{position:relative;height:5px;background:#115e59;border-radius:3px;cursor:pointer}
+.progress-bar-fill{height:100%;background:#2dd4bf;border-radius:3px;width:0%}
+.time-display{color:#99f6e4;font-size:12px;font-family:monospace;text-align:center}
+.controls-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.ctrl-btn{background:#115e59;color:#fff;border:none;border-radius:6px;padding:6px 10px;font-size:12px;cursor:pointer}
+.ctrl-btn:hover{background:#0f766e}
+.speed-btn{background:#115e59;color:#99f6e4;border:none;border-radius:5px;padding:4px 7px;font-size:11px;cursor:pointer}
+.speed-btn.active{background:#0d9488;color:#fff}
+.phase-panel{background:#134e4a;border-radius:8px;padding:10px 12px;display:none;flex-direction:column;gap:6px}
+.phase-panel.visible{display:flex}
+.phase-title{color:#99f6e4;font-size:11px;font-weight:700;letter-spacing:.5px}
+.phase-row{display:flex;align-items:center;gap:8px}
+.phase-row-label{color:#e2e8f0;font-size:12px;font-weight:700;min-width:110px}
+.phase-cap-btn{background:#115e59;color:#5eead4;border:1px solid #14b8a6;border-radius:5px;padding:4px 10px;font-size:11px;cursor:pointer;white-space:nowrap}
+.phase-cap-btn.done{background:#065f46;border-color:#059669;color:#6ee7b7}
+.phase-thumb{width:48px;height:32px;object-fit:contain;background:#0f2e2b;border-radius:4px;border:1px solid #115e59;display:none}
+.phase-thumb.visible{display:block}
+.ai-start-btn{width:100%;background:linear-gradient(135deg,#0d9488,#0f766e);color:#fff;border:none;border-radius:8px;padding:12px;font-size:14px;font-weight:700;cursor:pointer}
+.ai-start-btn:hover{opacity:.9}
+.tf-badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:3px 8px;border-radius:99px;font-weight:600;background:#f1f5f9;color:#64748b}
+.eval-panel{display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 130px);overflow-y:auto}
+.score-banner{border-radius:10px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;color:#fff;background:linear-gradient(135deg,#0f766e,#134e4a)}
+.score-label{font-size:12px;opacity:.85}
+.score-num{font-size:34px;font-weight:900}
+.score-max{font-size:13px;opacity:.7}
+.score-grade{font-size:28px;font-weight:900;background:rgba(255,255,255,.2);padding:5px 14px;border-radius:7px}
+.checklist{display:flex;flex-direction:column;gap:5px}
+.check-item{border:1px solid var(--border);border-radius:7px;padding:9px 11px;background:#fafafa}
+.check-item-top{display:flex;align-items:flex-start;gap:9px;margin-bottom:4px}
+.check-item-texts{flex:1}
+.check-item-name{font-size:13px;font-weight:700}
+.weight-badge{display:inline-block;font-size:10px;font-weight:800;background:#ccfbf1;color:#0f766e;border-radius:4px;padding:1px 6px;margin-left:5px}
+.check-item-desc{font-size:11px;color:var(--subtext);margin-top:2px;line-height:1.5}
+.item-points{font-size:12px;font-weight:800;color:var(--accent);white-space:nowrap}
+.star-col{display:flex;flex-direction:column;align-items:center;gap:3px;flex-shrink:0}
+.star-rating{display:flex;gap:2px}
+.star{font-size:19px;cursor:pointer;color:#d1d5db;line-height:1;user-select:none}
+.star.filled-manual{color:#f59e0b}
+.star.filled-auto{color:#0d9488}
+.star.hover{color:#fbbf24}
+.auto-badge{font-size:10px;color:#0d9488;font-weight:700;background:#ccfbf1;border-radius:4px;padding:1px 5px;display:none}
+.ai-btn{width:100%;background:linear-gradient(135deg,#0d9488,#115e59);color:#fff;border:none;border-radius:8px;padding:11px;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+.ai-btn:disabled{opacity:.5;cursor:not-allowed}
+.ai-feedback-area{border:1px solid #ccfbf1;border-radius:7px;padding:12px;min-height:100px;font-size:12px;line-height:1.75;background:#f0fdfa;white-space:pre-wrap}
+.ai-feedback-area.placeholder{color:var(--subtext)}
+.overall-comment{width:100%;border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-size:13px;resize:vertical;min-height:56px;font-family:inherit;outline:none}
+.action-btns{display:flex;gap:8px;flex-wrap:wrap}
+.action-btn{flex:1;min-width:110px;border:none;border-radius:7px;padding:10px;font-size:13px;font-weight:600;cursor:pointer}
+.btn-save{background:linear-gradient(135deg,#15803d,#14532d);color:#fff}
+.btn-print{background:#f1f5f9;color:var(--text);border:1px solid var(--border)}
+.btn-reset{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}
+.tips{font-size:11px;color:var(--subtext);line-height:1.7;background:#f8fafc;border-radius:7px;padding:10px 12px}
+/* 履歴モーダル */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:200;display:none;align-items:center;justify-content:center;padding:16px}
+.modal-overlay.open{display:flex}
+.modal{background:#fff;border-radius:14px;width:100%;max-width:780px;max-height:92vh;display:flex;flex-direction:column;overflow:hidden}
+.modal-header{padding:14px 18px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);background:#f8fafc;gap:10px;flex-wrap:wrap}
+.modal-header h2{font-size:16px;font-weight:700}
+.modal-body{overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.modal-close{background:none;border:none;font-size:22px;cursor:pointer;color:var(--subtext)}
+.history-table{width:100%;border-collapse:collapse;font-size:12px}
+.history-table th{background:#134e4a;color:#fff;padding:7px 10px;text-align:left;font-size:11px}
+.history-table td{padding:7px 10px;border-bottom:1px solid var(--border)}
+.history-table tbody tr:hover td{background:#f0fdfa;cursor:pointer}
+.grade-badge{display:inline-block;font-weight:900;padding:2px 8px;border-radius:5px;font-size:13px}
+.grade-S{background:#fef9c3;color:#854d0e}.grade-A{background:#dcfce7;color:#15803d}.grade-B{background:#dbeafe;color:#1d4ed8}
+.grade-C{background:#f3e8ff;color:#7c3aed}.grade-D{background:#ffe4e6;color:#be123c}.grade-E{background:#f1f5f9;color:#64748b}
+.trend-wrap{background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:12px}
+.detail-panel{background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:12px}
+.hist-btn{padding:7px 13px;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;border:none}
+.hist-btn-delete{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}
+.no-history-msg{text-align:center;color:var(--subtext);font-size:13px;padding:32px;background:#f8fafc;border-radius:8px}
+select.modal-sel{border:1px solid var(--border);border-radius:7px;padding:7px 10px;font-size:13px;outline:none;background:#fff;min-width:160px}
+input[type="file"]{display:none}
+@media print{body>*{display:none!important}#printView{display:block!important}}
+#printView{display:none}
+.print-header{text-align:center;border-bottom:2px solid #0f766e;padding-bottom:12px;margin-bottom:18px}
+.print-header h1{font-size:20px;font-weight:900}
+.print-table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:14px}
+.print-table th{background:#134e4a;color:#fff;padding:7px 10px;text-align:left}
+.print-table td{padding:6px 10px;border-bottom:1px solid #e2e8f0}
+.print-feedback{border:1px solid #ccfbf1;border-radius:7px;padding:12px;font-size:12px;line-height:1.8;background:#f0fdfa;white-space:pre-wrap}
+</style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#134e4a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body>
+
+<header>
+  <span style="font-size:22px">⚾</span>
+  <div><h1>バッティング採点アプリ（シンプル版）v1.0</h1><span class="subtitle">誰でも使える100点満点評価 × AI自動採点</span></div>
+  <button class="hdr-btn" style="margin-left:auto" onclick="openHistoryModal()">📈 成長記録</button>
+  <span class="date-badge" id="currentDate"></span>
+</header>
+
+<div class="player-bar">
+  <span style="color:#99f6e4;font-size:11px;font-weight:600">👤 選手情報</span>
+  <div class="pb-group"><label>選手名</label><input type="text" id="playerName" placeholder="例：山田 太郎" style="width:130px"></div>
+  <div class="pb-group"><label>学年</label><input type="text" id="playerGrade" placeholder="例：小学5年" style="width:100px"></div>
+  <div class="pb-group"><label>打席</label>
+    <select id="playerBatting" style="width:90px"><option value="right" selected>右打ち</option><option value="left">左打ち</option></select>
+  </div>
+  <div class="pb-group"><label>評価日</label><input type="date" id="evalDate" style="width:140px"></div>
+  <div class="pb-group" style="margin-left:auto">
+    <button onclick="fetchSwingSpeed()" style="background:#065f46;color:#6ee7b7;border:1px solid #059669;border-radius:6px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer">⚡ スイング速度取込</button>
+    <span id="swingSpeedStatus" style="font-size:12px;color:#99f6e4">未取得</span>
+  </div>
+</div>
+
+<div class="app-container">
+  <!-- 左: 動画パネル -->
+  <div style="display:flex;flex-direction:column;gap:12px">
+    <div class="card">
+      <div class="card-header">🎬 スイング動画 <span class="tf-badge" id="tfBadge">🤖 AI未読み込み</span>
+        <button id="changeVideoBtn" onclick="document.getElementById('videoFile').value='';document.getElementById('videoFile').click()"
+          style="display:none;margin-left:auto;background:#065f46;color:#6ee7b7;border:1px solid #059669;border-radius:6px;padding:4px 12px;font-size:12px;font-weight:600;cursor:pointer">📂 別の動画を読み込む</button>
+      </div>
+      <div class="card-body" style="display:flex;flex-direction:column;gap:12px">
+        <div class="upload-area" id="uploadArea" onclick="document.getElementById('videoFile').click()">
+          <div class="upload-icon">📹</div>
+          <div class="upload-text">クリックして動画を選択<br><small>正面斜め前からの撮影がおすすめ（mp4 / mov）</small></div>
+        </div>
+        <input type="file" id="videoFile" accept="video/*" onchange="loadVideo(this.files[0])">
+        <div class="video-wrap" id="videoWrap">
+          <video id="videoElement" playsinline muted></video>
+          <canvas id="skeletonCanvas"></canvas>
+          <div class="analyze-overlay" id="analyzeOverlay">
+            <div class="analyze-icon">🤖</div>
+            <div class="analyze-status" id="analyzeStatus">解析中...</div>
+            <div class="analyze-sub" id="analyzeSub"></div>
+            <div class="analyze-prog-wrap"><div class="analyze-prog-bar" id="analyzeProgBar"></div></div>
+          </div>
+        </div>
+        <button class="ai-start-btn" id="aiStartBtn" style="display:none" onclick="triggerAutoAnalyze()">🤖 AI自動採点を開始</button>
+        <div class="video-controls" id="videoControls">
+          <div class="progress-bar-wrap" id="progressWrap"><div class="progress-bar-fill" id="progressFill"></div></div>
+          <div class="time-display" id="timeDisplay">0:00.0 / 0:00.0</div>
+          <div class="controls-row">
+            <button class="ctrl-btn" onclick="togglePlay()">⏯ 再生/停止</button>
+            <button class="ctrl-btn" onclick="skipFrames(-1)">◀ 1コマ</button>
+            <button class="ctrl-btn" onclick="skipFrames(1)">1コマ ▶</button>
+            <span style="color:#99f6e4;font-size:11px">速度:</span>
+            <button class="speed-btn" onclick="setSpeed(0.25,this)">0.25x</button>
+            <button class="speed-btn" onclick="setSpeed(0.5,this)">0.5x</button>
+            <button class="speed-btn active" onclick="setSpeed(1,this)">1x</button>
+            <button class="ctrl-btn" id="trajBtn" onclick="toggleTrajectory()" style="display:none;margin-left:auto;background:#0d9488">🌀 軌道 ON</button>
+          </div>
+        </div>
+        <div class="phase-panel" id="phasePanel">
+          <div class="phase-title">📸 フェーズ写真（自動採点で自動取得 / 手動でも撮影可）</div>
+          <div id="phaseRows"></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">📋 採点の目安</div>
+      <div class="card-body tips">
+        ★5=お手本レベル ★4=とても良い ★3=できている ★2=あと少し ★1=これから<br>
+        <b>AI採点は辛口設計です</b>——★2からスタートし、理想の形の証拠がある分だけ加点されます。★5は全条件が理想域のときだけ。70点以上なら十分良いスイングです。<br>
+        AI採点（緑の星）は目安です。動画をコマ送りで見ながら手動で調整してください（クリックで上書き）。<br>
+        解析後は動画上に<b>🌀 スイング軌跡</b>が参考表示されます（緑→赤＝速い。採点対象外の参考情報です）。<br>
+        <b>配点:</b> 構え20点 / テイクバック10点 / 振り出し〜スイングの連動性40点 / フィニッシュ10点 / 全体の流れ20点 ＝ <b>100点満点</b>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右: 採点パネル -->
+  <div class="eval-panel">
+    <div class="score-banner">
+      <div><div class="score-label">総合スコア</div><span class="score-num" id="totalScore">0.0</span><span class="score-max"> / 100点</span></div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <button onclick="openResultModal()" style="background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:7px;padding:7px 12px;font-size:12px;font-weight:600;cursor:pointer">📊 結果を見る</button>
+        <div class="score-grade" id="scoreGrade">-</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">✅ 評価項目（6項目・重み付き）</div>
+      <div class="card-body"><div class="checklist" id="checklist"></div></div>
+    </div>
+    <div class="card">
+      <div class="card-header">🤖 AIフィードバック</div>
+      <div class="card-body" style="display:flex;flex-direction:column;gap:10px">
+        <button class="ai-btn" id="aiBtn" onclick="generateAIFeedback()"><span id="aiIcon">✨</span> フィードバックを生成</button>
+        <div class="ai-feedback-area placeholder" id="aiFeedback">動画をアップロードしてAI自動採点すると、ここにフィードバックが表示されます。</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">📝 コーチコメント</div>
+      <div class="card-body">
+        <textarea class="overall-comment" id="overallComment" placeholder="全体の印象・アドバイスなど"></textarea>
+      </div>
+    </div>
+    <div class="action-btns">
+      <button class="action-btn btn-save" onclick="saveRecord()">💾 記録を保存</button>
+      <button class="action-btn btn-print" onclick="savePDF()">📄 PDFで保存</button>
+      <button class="action-btn btn-reset" onclick="resetAll()">🔄 リセット</button>
+    </div>
+  </div>
+</div>
+
+<!-- 成長記録モーダル -->
+<div class="modal-overlay" id="historyModal" onclick="if(event.target===this)closeHistoryModal()">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>📈 選手別 成長記録</h2>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <select class="modal-sel" id="historyPlayerSelect" onchange="renderHistory()"><option value="">— 選手を選択 —</option></select>
+        <input type="file" id="importJsonFile" accept=".json" onchange="importHistory(this.files[0])">
+        <button class="hist-btn" style="background:#134e4a;color:#fff" onclick="exportHistory()">📤 エクスポート</button>
+        <button class="hist-btn" style="background:#f1f5f9;border:1px solid var(--border)" onclick="document.getElementById('importJsonFile').click()">📥 インポート</button>
+      </div>
+      <button class="modal-close" onclick="closeHistoryModal()">✕</button>
+    </div>
+    <div class="modal-body" id="historyModalBody"><div class="no-history-msg">選手を選択してください</div></div>
+  </div>
+</div>
+
+<!-- 評価結果モーダル -->
+<div class="modal-overlay" id="resultModal" onclick="if(event.target===this)closeResultModal()">
+  <div class="modal" style="max-width:640px">
+    <div class="modal-header">
+      <h2>📊 採点結果</h2>
+      <button class="modal-close" onclick="closeResultModal()">✕</button>
+    </div>
+    <div class="modal-body" id="resultModalBody"></div>
+  </div>
+</div>
+
+<div id="printView"></div>
+
+<script>
+// ============================================================
+// 評価項目定義（100点満点・重み付き）
+// ============================================================
+const ITEMS=[
+ {id:'stance',name:'構えの安定性',weight:20,
+  desc:'足幅・膝のゆとり・頭の静けさ。リラックスして毎回同じ形で構えられているか'},
+ {id:'loadup',name:'テイクバックの形',weight:10,
+  desc:'トップで力をためられているか。後ろ肘の角度と手の高さ'},
+ {id:'kinetic',name:'振り出し〜スイングの連動性',weight:40,
+  desc:'下半身→上半身の順に動けているか（運動連鎖）。腰が先に回り、肩・腕が後からついてきて、インパクト直前で最速になる'},
+ {id:'finish',name:'フィニッシュ',weight:10,
+  desc:'最後まで振り切れているか。体が流れずバランスよく立てているか'},
+ {id:'flow',name:'全体の流れ',weight:20,
+  desc:'構えからフィニッシュまで淀みなくリズムよく動けているか。動きにメリハリがあり一連の流れがスムーズか'},
+];
+const DRILLS={
+ stance:'構えて10秒静止するバランス練習。毎回同じ足幅・同じグリップ位置になるよう鏡やスマホでチェックしましょう',
+ loadup:'トップで一時停止する「1・2・止めて・3」の3拍子素振り。トップの形を体に覚え込ませましょう',
+ kinetic:'下半身だけ先に回して上半身が遅れてついてくる「分離ドリル」。腰→肩→バットの順番を強く意識した素振りが効果的です',
+ finish:'フィニッシュで3秒静止する素振り。振り切った形とバランスを毎回チェックしましょう',
+ flow:'かけ声やメトロノームに合わせるリズム素振り。「イチ・ニ・サン」のテンポを一定に保つ練習をしましょう',
+};
+const HISTORY_KEY='battingScorerHistory_v1';
+const PHASE_LABELS=['①構え','②テイクバック','③振り出し','④インパクト','⑤フィニッシュ'];
+const SKEL=[['nose','left_eye'],['nose','right_eye'],['left_eye','left_ear'],['right_eye','right_ear'],['left_shoulder','right_shoulder'],['left_shoulder','left_elbow'],['left_elbow','left_wrist'],['right_shoulder','right_elbow'],['right_elbow','right_wrist'],['left_shoulder','left_hip'],['right_shoulder','right_hip'],['left_hip','right_hip'],['left_hip','left_knee'],['left_knee','left_ankle'],['right_hip','right_knee'],['right_knee','right_ankle']];
+const FPS=30;
+// ファイルとして直接開いた場合は localhost、サーバー(スマホ)経由なら同じホストを使う
+const SWING_ANALYZER_URL=location.protocol==='file:'?'http://localhost:8000':location.origin;
+
+let scores={},autoScores={},videoEl,isAnalyzing=false,poseDetector=null,tfLoading=false;
+let phaseFrames=[null,null,null,null,null];
+let swingSpeedData=null;
+
+// ============================================================
+// 初期化
+// ============================================================
+document.addEventListener('DOMContentLoaded',()=>{
+  videoEl=document.getElementById('videoElement');
+  document.getElementById('evalDate').value=new Date().toISOString().split('T')[0];
+  document.getElementById('currentDate').textContent=new Date().toLocaleDateString('ja-JP');
+  buildChecklist();
+  buildPhaseRows();
+  setupVideoListeners();
+  setupProgressBar();
+});
+
+function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function fmt(t){if(!t||isNaN(t))return'0:00.0';return`${Math.floor(t/60)}:${Math.floor(t%60).toString().padStart(2,'0')}.${Math.floor((t%1)*10)}`;}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+function seekTo(v,t){return new Promise(r=>{const f=()=>{v.removeEventListener('seeked',f);r();};v.addEventListener('seeked',f);v.currentTime=t;});}
+function isRightBat(){return document.getElementById('playerBatting').value==='right';}
+
+// ============================================================
+// チェックリスト・スター採点
+// ============================================================
+function buildChecklist(){
+  const list=document.getElementById('checklist');
+  list.innerHTML='';
+  ITEMS.forEach(item=>{
+    scores[item.id]=scores[item.id]||0;
+    const div=document.createElement('div');
+    div.className='check-item';
+    div.innerHTML=`
+      <div class="check-item-top">
+        <div class="check-item-texts">
+          <div class="check-item-name">${esc(item.name)}<span class="weight-badge">${item.weight}点</span></div>
+          <div class="check-item-desc">${esc(item.desc)}</div>
+        </div>
+        <div class="star-col">
+          <div class="star-rating" id="stars-${item.id}">
+            ${[1,2,3,4,5].map(v=>`<span class="star" onclick="setScore('${item.id}',${v},true)" onmouseover="hoverStar('${item.id}',${v})" onmouseout="unhoverStar('${item.id}')">★</span>`).join('')}
+          </div>
+          <span class="auto-badge" id="auto-${item.id}">🤖 AI</span>
+          <span class="item-points" id="pts-${item.id}">0.0/${item.weight}</span>
+        </div>
+      </div>`;
+    list.appendChild(div);
+  });
+  updateTotalScore();
+}
+function setScore(id,val,byUser=false){scores[id]=val;if(byUser)autoScores[id]=false;renderStars(id);updateTotalScore();}
+function hoverStar(id,val){document.querySelectorAll(`#stars-${id} .star`).forEach((s,i)=>s.classList.toggle('hover',i<val));}
+function unhoverStar(id){document.querySelectorAll(`#stars-${id} .star`).forEach(s=>s.classList.remove('hover'));}
+function renderStars(id){
+  const auto=!!autoScores[id];
+  document.querySelectorAll(`#stars-${id} .star`).forEach((s,i)=>{s.classList.remove('filled-manual','filled-auto');if(i<scores[id])s.classList.add(auto?'filled-auto':'filled-manual');});
+  const b=document.getElementById('auto-'+id);if(b)b.style.display=auto?'inline-block':'none';
+}
+function itemPoints(item){return item.weight*(scores[item.id]||0)/5;}
+function totalPoints(){return ITEMS.reduce((sum,it)=>sum+itemPoints(it),0);}
+function gradeOf(total){return total>=90?'S':total>=80?'A':total>=70?'B':total>=60?'C':total>=50?'D':'E';}
+function updateTotalScore(){
+  ITEMS.forEach(it=>{const el=document.getElementById('pts-'+it.id);if(el)el.textContent=itemPoints(it).toFixed(1)+'/'+it.weight;});
+  const total=totalPoints();
+  document.getElementById('totalScore').textContent=total.toFixed(1);
+  document.getElementById('scoreGrade').textContent=Object.values(scores).some(v=>v>0)?gradeOf(total):'-';
+}
+
+// ============================================================
+// 動画読み込み・コントロール
+// ============================================================
+function loadVideo(file){
+  if(!file)return;
+  const url=URL.createObjectURL(file);
+  videoEl.src=url;
+  document.getElementById('uploadArea').style.display='none';
+  document.getElementById('videoWrap').style.display='block';
+  document.getElementById('videoControls').classList.add('visible');
+  document.getElementById('phasePanel').classList.add('visible');
+  document.getElementById('aiStartBtn').style.display='block';
+  document.getElementById('changeVideoBtn').style.display='inline-block';
+  phaseFrames=[null,null,null,null,null];
+  buildPhaseRows();
+  lastTrajectory=null;lastImpactKps=null;
+  const tb=document.getElementById('trajBtn');
+  if(tb)tb.style.display='none';
+  autoScores={};
+  ITEMS.forEach(it=>{scores[it.id]=0;renderStars(it.id);});
+  updateTotalScore();
+  const fb=document.getElementById('aiFeedback');
+  fb.textContent='「🤖 AI自動採点を開始」を押すと解析が始まります。';fb.classList.add('placeholder');
+}
+function setupVideoListeners(){
+  videoEl.addEventListener('timeupdate',updateProgress);
+  videoEl.addEventListener('loadedmetadata',updateProgress);
+}
+function togglePlay(){videoEl.paused?videoEl.play():videoEl.pause();}
+function setSpeed(s,btn){videoEl.playbackRate=s;document.querySelectorAll('.speed-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');}
+function skipFrames(f){videoEl.pause();videoEl.currentTime=Math.max(0,Math.min(videoEl.duration,videoEl.currentTime+f/FPS));}
+function updateProgress(){
+  const p=(videoEl.currentTime/videoEl.duration)*100||0;
+  document.getElementById('progressFill').style.width=p+'%';
+  document.getElementById('timeDisplay').textContent=`${fmt(videoEl.currentTime)} / ${fmt(videoEl.duration)}`;
+}
+function setupProgressBar(){
+  const w=document.getElementById('progressWrap');
+  let drag=false;
+  const seek=e=>{const r=w.getBoundingClientRect();videoEl.currentTime=Math.max(0,Math.min(e.clientX-r.left,r.width))/r.width*videoEl.duration;};
+  w.addEventListener('mousedown',e=>{drag=true;seek(e);});
+  document.addEventListener('mousemove',e=>{if(drag)seek(e);});
+  document.addEventListener('mouseup',()=>drag=false);
+}
+
+// ── フェーズ写真 ──
+function buildPhaseRows(){
+  const wrap=document.getElementById('phaseRows');
+  wrap.innerHTML='';
+  PHASE_LABELS.forEach((label,idx)=>{
+    const row=document.createElement('div');
+    row.className='phase-row';
+    const done=phaseFrames[idx];
+    row.innerHTML=`
+      <span class="phase-row-label">${label}</span>
+      <button class="phase-cap-btn ${done?'done':''}" id="pcBtn${idx}" onclick="capturePhaseManual(${idx})">${done?'🔄 撮り直し':'📷 今の画面を撮影'}</button>
+      <img class="phase-thumb ${done?'visible':''}" id="pcThumb${idx}" ${done?`src="${done.dataUrl}"`:''}>`;
+    wrap.appendChild(row);
+  });
+}
+function capturePhaseManual(idx){
+  if(!videoEl||!videoEl.src)return;
+  if(!videoEl.paused)videoEl.pause();
+  const cap=document.createElement('canvas');
+  cap.width=videoEl.videoWidth||640;cap.height=videoEl.videoHeight||360;
+  cap.getContext('2d').drawImage(videoEl,0,0,cap.width,cap.height);
+  phaseFrames[idx]={label:PHASE_LABELS[idx],time:videoEl.currentTime,dataUrl:cap.toDataURL('image/jpeg',0.8)};
+  const btn=document.getElementById('pcBtn'+idx);
+  if(btn){btn.textContent='🔄 撮り直し';btn.classList.add('done');}
+  const thumb=document.getElementById('pcThumb'+idx);
+  if(thumb){thumb.src=phaseFrames[idx].dataUrl;thumb.classList.add('visible');}
+}
+
+// ============================================================
+// TF.js / MoveNet
+// ============================================================
+function loadScriptSeq(urls){
+  return urls.reduce((p,url)=>p.then(()=>new Promise((res,rej)=>{
+    if(document.querySelector(`script[src="${url}"]`)){res();return;}
+    const s=document.createElement('script');s.src=url;s.onload=res;s.onerror=()=>rej(new Error('読み込み失敗: '+url));
+    document.head.appendChild(s);
+  })),Promise.resolve());
+}
+async function initTF(){
+  if(poseDetector||tfLoading)return;
+  tfLoading=true;
+  const b=document.getElementById('tfBadge');
+  b.textContent='⏳ AIライブラリ読み込み中...';b.style.background='#fef9c3';b.style.color='#92400e';
+  try{
+    await loadScriptSeq([
+      'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core@4.2.0/dist/tf-core.min.js',
+      'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgl@4.2.0/dist/tf-backend-webgl.min.js',
+      'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-converter@4.2.0/dist/tf-converter.min.js',
+      'https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.0/dist/pose-detection.min.js',
+    ]);
+    b.textContent='⏳ AIモデル読み込み中...';
+    await tf.setBackend('webgl');await tf.ready();
+    poseDetector=await poseDetection.createDetector(poseDetection.SupportedModels.MoveNet,{modelType:poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING,enableSmoothing:false});
+    b.textContent='✅ AI準備完了';b.style.background='#dcfce7';b.style.color='#15803d';
+  }catch(e){
+    console.error(e);
+    b.textContent='⚠️ AI読み込み失敗（手動採点のみ）';b.style.background='#fee2e2';b.style.color='#b91c1c';
+  }
+  tfLoading=false;
+}
+async function triggerAutoAnalyze(){
+  if(isAnalyzing||!videoEl.src)return;
+  document.getElementById('aiStartBtn').style.display='none';
+  await initTF();
+  if(poseDetector)await autoAnalyze();
+}
+function setProgress(p,m,s){
+  document.getElementById('analyzeProgBar').style.width=(p*100)+'%';
+  document.getElementById('analyzeStatus').textContent=m;
+  document.getElementById('analyzeSub').textContent=s||'';
+}
+// ── オーバーレイ描画（骨格 + スイング軌跡） ──────────────
+let lastTrajectory=null,lastImpactKps=null,trajVisible=true;
+
+function redrawOverlay(){
+  const cv=document.getElementById('skeletonCanvas');
+  const vw=videoEl.videoWidth||640,vh=videoEl.videoHeight||360;
+  cv.width=vw;cv.height=vh;
+  const ctx=cv.getContext('2d');
+  ctx.clearRect(0,0,vw,vh);
+  const sx=vw/256,sy=vh/256;
+  if(lastImpactKps)drawSkeletonOn(ctx,lastImpactKps,sx,sy);
+  if(trajVisible&&lastTrajectory)drawTrajectoryOn(ctx,sx,sy);
+}
+function drawSkeletonOn(ctx,kps,sx,sy){
+  const km={};kps.forEach(k=>km[k.name]=k);
+  ctx.lineWidth=2.5;
+  SKEL.forEach(([a,b])=>{const ka=km[a],kb=km[b];if(!ka||!kb||ka.score<0.25||kb.score<0.25)return;ctx.strokeStyle='rgba(45,212,191,0.85)';ctx.beginPath();ctx.moveTo(ka.x*sx,ka.y*sy);ctx.lineTo(kb.x*sx,kb.y*sy);ctx.stroke();});
+  kps.forEach(kp=>{if(kp.score<0.25)return;ctx.fillStyle=kp.score>0.6?'#4ade80':'#fbbf24';ctx.beginPath();ctx.arc(kp.x*sx,kp.y*sy,4,0,Math.PI*2);ctx.fill();});
+}
+function drawTrajectoryOn(ctx,sx,sy){
+  const pts=lastTrajectory.points;
+  if(pts.length<2)return;
+  // 速度グラデーション（緑=遅い → 赤=速い）で軌跡を描画
+  ctx.lineCap='round';
+  for(let i=1;i<pts.length;i++){
+    const p0=pts[i-1],p1=pts[i];
+    const dt=Math.max(1e-3,p1.t-p0.t);
+    const spd=Math.hypot(p1.x-p0.x,p1.y-p0.y)/dt;
+    const ratio=Math.min(1,spd/(lastTrajectory.maxSpd||1));
+    const r=Math.round(34+ratio*220),g=Math.round(197-ratio*100),b=Math.round(94-ratio*40);
+    ctx.strokeStyle=`rgba(${r},${g},${b},0.9)`;
+    ctx.lineWidth=4;
+    ctx.beginPath();
+    ctx.moveTo(p0.x*sx,p0.y*sy);
+    ctx.lineTo(p1.x*sx,p1.y*sy);
+    ctx.stroke();
+  }
+  // フェーズマーカー（振り出し・インパクト）
+  const mark=(rel,color,label)=>{
+    const p=pts[rel];if(!p)return;
+    ctx.beginPath();ctx.arc(p.x*sx,p.y*sy,7,0,Math.PI*2);
+    ctx.fillStyle=color;ctx.fill();
+    ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
+    ctx.font='bold 15px sans-serif';
+    ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,0.75)';
+    ctx.strokeText(label,p.x*sx+11,p.y*sy-9);
+    ctx.fillStyle=color;
+    ctx.fillText(label,p.x*sx+11,p.y*sy-9);
+  };
+  mark(lastTrajectory.startRel,'#4ade80','振り出し');
+  mark(lastTrajectory.impactRel,'#f43f5e','インパクト');
+}
+function toggleTrajectory(){
+  trajVisible=!trajVisible;
+  const btn=document.getElementById('trajBtn');
+  if(btn)btn.textContent=trajVisible?'🌀 軌道 ON':'🌀 軌道 OFF';
+  redrawOverlay();
+}
+
+// ============================================================
+// フェーズ検出（前足接地=振り出し、体の前=インパクト）
+// ============================================================
+function detectSwingPhases(poses,isRight){
+  const n=poses.length;
+  const def={stanceIdx:0,loadIdx:Math.floor(n*0.25),startIdx:Math.floor(n*0.4),impactIdx:Math.floor(n*0.6),followIdx:n-1};
+  if(n<6)return def;
+  const kp=(f,nm)=>{const k=f.keypoints.find(p=>p.name===nm);return k&&k.score>=0.2?k:null;};
+  const wn=isRight?'right_wrist':'left_wrist';
+  const scale=(()=>{const l=kp(poses[0],'left_shoulder'),r=kp(poses[0],'right_shoulder');return(l&&r)?Math.hypot(l.x-r.x,l.y-r.y):50;})()||50;
+  const vels=new Array(n).fill(null);
+  for(let i=1;i<n;i++){
+    const w0=kp(poses[i-1],wn),w1=kp(poses[i],wn);
+    const dt=Math.max(1e-3,(poses[i].time??i)-(poses[i-1].time??(i-1)));
+    if(w0&&w1)vels[i]=Math.hypot(w1.x-w0.x,w1.y-w0.y)/scale/dt;
+  }
+  const valid=vels.map((v,i)=>v!==null?{v,i}:null).filter(Boolean);
+  if(valid.length<4)return def;
+  let peak=valid[0];
+  valid.forEach(x=>{if(x.i>1&&x.i<n-1&&x.v>peak.v)peak=x;});
+  const th=peak.v*0.3;
+  // 振り出し = 前足接地（フォールバック: 速度30%閾値）
+  let startIdx=Math.max(1,Math.floor(peak.i*0.5));
+  for(let i=peak.i;i>=1;i--){
+    if(vels[i]!==null&&vels[i]<th){startIdx=Math.min(i+1,peak.i);break;}
+    if(i===1)startIdx=1;
+  }
+  const fa=isRight?'left_ankle':'right_ankle';
+  const ankY=[],ankValid=[];
+  let startTime=null,impactTime=null;
+  const tOf=i=>poses[i]?(poses[i].time??i):i;
+  for(let i=0;i<=peak.i;i++){const a=kp(poses[i],fa);ankY.push(a?a.y:null);if(a)ankValid.push({i,y:a.y});}
+  if(ankValid.length>=4){
+    const ys=ankValid.map(a=>a.y);
+    const maxY=Math.max(...ys),minY=Math.min(...ys);
+    if(maxY-minY>scale*0.12){
+      const liftIdx=ankValid.find(a=>a.y===minY).i;
+      const groundTh=maxY-scale*0.08;
+      for(let i=liftIdx;i<=peak.i;i++){
+        if(ankY[i]!==null&&ankY[i]>=groundTh){
+          startIdx=i;
+          // 接地の瞬間をフレーム間で補間（しきい値を跨いだ時刻）
+          let prev=-1;
+          for(let j=i-1;j>=liftIdx;j--)if(ankY[j]!==null){prev=j;break;}
+          if(prev>=0&&ankY[i]!==ankY[prev]){
+            const f=Math.max(0,Math.min(1,(groundTh-ankY[prev])/(ankY[i]-ankY[prev])));
+            startTime=tOf(prev)+f*(tOf(i)-tOf(prev));
+          }else startTime=tOf(i);
+          break;
+        }
+      }
+    }
+  }
+  if(startIdx>=peak.i)startIdx=Math.max(1,peak.i-1);
+  // インパクト = 高速域で手首が体の前（肩幅の35%以上先）に出た瞬間
+  let impactIdx=peak.i;
+  const hipCx=f=>{const l=kp(f,'left_hip'),r=kp(f,'right_hip');return(l&&r)?(l.x+r.x)/2:null;};
+  const wAt=i=>kp(poses[i],wn);
+  const wPeak=wAt(peak.i),wPrev=wAt(peak.i-1);
+  if(wPeak&&wPrev){
+    const dir=Math.sign(wPeak.x-wPrev.x)||1;
+    const frontTh=scale*0.35;
+    for(let i=Math.max(startIdx+1,1);i<=Math.min(n-2,peak.i+3);i++){
+      if(vels[i]===null||vels[i]<peak.v*0.35)continue; // スイング動作中であればOK
+      const w=wAt(i),hc=hipCx(poses[i]);
+      if(w&&hc!==null&&(w.x-hc)*dir>frontTh){
+        impactIdx=i;
+        // 「体の前」を跨いだ瞬間をフレーム間で補間
+        const w0=wAt(i-1),hc0=hipCx(poses[i-1]);
+        if(w0&&hc0!==null){
+          const v0=(w0.x-hc0)*dir,v1=(w.x-hc)*dir;
+          if(v1!==v0){
+            const f=Math.max(0,Math.min(1,(frontTh-v0)/(v1-v0)));
+            impactTime=tOf(i-1)+f*(tOf(i)-tOf(i-1));
+          }
+        }
+        if(impactTime===null)impactTime=tOf(i);
+        break;
+      }
+    }
+  }
+  if(impactIdx<=startIdx)impactIdx=Math.min(n-1,startIdx+1);
+  // テイクバック = 振り出し前の速度最小点
+  let loadIdx=Math.max(0,startIdx-1);
+  let minV=Infinity;
+  for(let i=Math.max(1,Math.floor(startIdx*0.3));i<startIdx;i++){
+    if(vels[i]!==null&&vels[i]<minV){minV=vels[i];loadIdx=i;}
+  }
+  // フォロー
+  let followIdx=n-1;
+  for(let i=impactIdx+1;i<n;i++){
+    if(vels[i]!==null&&vels[i]<peak.v*0.25){followIdx=Math.min(i+1,n-1);break;}
+  }
+  if(!(0<=loadIdx&&loadIdx<=startIdx&&startIdx<=impactIdx&&impactIdx<=followIdx))return def;
+  return{stanceIdx:0,loadIdx,startIdx,impactIdx,followIdx,peakV:peak.v,vels,startTime,impactTime};
+}
+
+// ============================================================
+// 自動採点（6項目・汎用）
+// ============================================================
+function computeAutoScores(poses,isRight,phases,sampledN){
+  if(!poses.length)return{};
+  const n=poses.length;
+  const ph=phases||detectSwingPhases(poses,isRight);
+  const kp=(f,nm)=>{const k=f.keypoints.find(p=>p.name===nm);return k&&k.score>=0.2?k:null;};
+  const ang=(a,b,c)=>{if(!a||!b||!c)return null;const ba={x:a.x-b.x,y:a.y-b.y},bc={x:c.x-b.x,y:c.y-b.y};const m=Math.hypot(ba.x,ba.y)*Math.hypot(bc.x,bc.y);return m?Math.acos(Math.max(-1,Math.min(1,(ba.x*bc.x+ba.y*bc.y)/m)))*180/Math.PI:null;};
+  const dst=(a,b)=>(!a||!b)?null:Math.hypot(a.x-b.x,a.y-b.y);
+  const c15=v=>Math.max(1,Math.min(5,Math.round(v)));
+  const hA=f=>{const l=kp(f,'left_hip'),r=kp(f,'right_hip');return(l&&r)?Math.atan2(r.y-l.y,r.x-l.x)*180/Math.PI:null;};
+  const sA=f=>{const l=kp(f,'left_shoulder'),r=kp(f,'right_shoulder');return(l&&r)?Math.atan2(r.y-l.y,r.x-l.x)*180/Math.PI:null;};
+  const stF=poses[ph.stanceIdx],ldF=poses[ph.loadIdx],ctF=poses[ph.impactIdx],fnF=poses[ph.followIdx];
+  const scale=dst(kp(stF,'left_shoulder'),kp(stF,'right_shoulder'))||50;
+  const R={};
+
+  // ============ 辛口採点方式 ============
+  // 基準は★2からスタート。「理想の証拠」がある分だけ加点し、悪い形は減点。
+  // ★5＝全条件が理想域のときだけ。★3＝できている、★2＝あと少し。
+
+  // ── 構えの安定性(20): 足幅・膝・構え中の頭の静けさ ──
+  (()=>{
+    let s=2;
+    const la=kp(stF,'left_ankle'),ra=kp(stF,'right_ankle');
+    const fw=dst(la,ra);
+    if(fw){const r=fw/scale;
+      if(r>=1.0&&r<=1.6)s+=1;
+      else if(r>=0.8&&r<=2.0)s+=0.5;
+      else if(r<0.6||r>2.4)s-=0.5;}
+    const lka=ang(kp(stF,'left_hip'),kp(stF,'left_knee'),la);
+    const rka=ang(kp(stF,'right_hip'),kp(stF,'right_knee'),ra);
+    if(lka&&rka){const avg=(lka+rka)/2;
+      if(avg>=130&&avg<=160)s+=1;
+      else if(avg>=120&&avg<=170)s+=0.5;
+      else if(avg>175)s-=0.5;} // 棒立ち
+    // 構え〜テイクバック間の頭（鼻）の静けさ
+    const pre=poses.slice(0,Math.max(2,ph.loadIdx+1)).map(f=>kp(f,'nose')).filter(Boolean);
+    if(pre.length>=2){
+      const ax=pre.reduce((t,p)=>t+p.x,0)/pre.length;
+      const std=Math.sqrt(pre.reduce((t,p)=>t+(p.x-ax)**2,0)/pre.length);
+      if(std<scale*0.08)s+=1;
+      else if(std<scale*0.18)s+=0.5;
+      else if(std>scale*0.3)s-=0.5;
+    }
+    R.stance=c15(s);
+  })();
+
+  // ── テイクバックの形(10): 後ろ肘の角度・手の高さ ──
+  (()=>{
+    let s=2;
+    const side=isRight?'right':'left';
+    const bs=kp(ldF,side+'_shoulder'),be=kp(ldF,side+'_elbow'),bw=kp(ldF,side+'_wrist');
+    const ea=ang(bs,be,bw);
+    if(ea){
+      if(ea>=60&&ea<=110)s+=1.5;       // 力のたまった肘
+      else if(ea>110&&ea<=140)s+=0.5;
+      else if(ea>155)s-=0.5;           // 伸び切り
+    }
+    if(bw&&bs){const dy=Math.abs(bw.y-bs.y)/scale;
+      if(dy<0.35)s+=1;                 // 肩の高さにトップ
+      else if(dy<0.7)s+=0.5;
+      else if(dy>1.1)s-=0.5;}
+    R.loadup=c15(s);
+  })();
+
+  // ── 振り出し〜スイングの連動性(40): 腰→肩の順番・腰回転量・加速の質 ──
+  (()=>{
+    let s=2;
+    // 1) 運動連鎖: 腰の回転開始が肩より先か
+    const bH=hA(poses[0]),bS=sA(poses[0]);
+    let hS=-1,sS=-1;
+    for(let i=1;i<n;i++){
+      const h=hA(poses[i]),sh=sA(poses[i]);
+      if(hS<0&&h!==null&&bH!==null&&Math.abs(h-bH)>7)hS=i;
+      if(sS<0&&sh!==null&&bS!==null&&Math.abs(sh-bS)>7)sS=i;
+    }
+    if(hS>=0&&sS>=0){
+      const d=sS-hS; // 正=腰が先（理想）
+      if(d>=1)s+=1.5;else if(d===0)s+=0.5;else s-=1;
+    }
+    // 2) 腰の回転量（構え→インパクト）
+    const h0=hA(stF),h1=hA(ctF);
+    if(h0!==null&&h1!==null){
+      const rot=Math.abs(h1-h0);
+      if(rot>=35)s+=1;
+      else if(rot>=20)s+=0.5;
+      else if(rot<10)s-=0.5;
+    }
+    // 3) 加速の質: 手首速度ピークがインパクト直前にあるか
+    if(ph.vels&&ph.peakV){
+      const seg=[];
+      for(let i=ph.startIdx;i<=ph.impactIdx;i++)if(ph.vels[i]!==null)seg.push({i,v:ph.vels[i]});
+      if(seg.length>=2){
+        let pk=seg[0];seg.forEach(x=>{if(x.v>pk.v)pk=x;});
+        const ratio=(pk.i-ph.startIdx)/Math.max(1,ph.impactIdx-ph.startIdx);
+        if(ratio>=0.7)s+=1;else if(ratio>=0.5)s+=0.5;else if(ratio<0.3)s-=1;
+      }
+    }
+    R.kinetic=c15(s);
+  })();
+
+  // ── フィニッシュ(10): 振り切り・バランス ──
+  (()=>{
+    let s=2;
+    const fa=isRight?'left':'right'; // 前側の手
+    const bw=kp(fnF,fa+'_wrist'),bs=kp(fnF,fa+'_shoulder');
+    if(bw&&bs){
+      if(bw.y<bs.y-scale*0.3)s+=1.5;       // 肩よりしっかり上
+      else if(bw.y<bs.y-scale*0.1)s+=0.5;
+      else if(bw.y>bs.y+scale*0.3)s-=0.5;} // 振り切れていない
+    const ls=kp(fnF,'left_shoulder'),rs=kp(fnF,'right_shoulder'),lh=kp(fnF,'left_hip'),rh=kp(fnF,'right_hip');
+    if(ls&&rs&&lh&&rh){
+      const lean=Math.abs((ls.x+rs.x)/2-(lh.x+rh.x)/2);
+      if(lean<scale*0.5)s+=1;
+      else if(lean<scale*0.9)s+=0.5;}
+    if(ph.followIdx<=ph.impactIdx+1)s-=1; // フォローがほぼ無い＝途中で止めている
+    R.finish=c15(s);
+  })();
+
+  // ── 全体の流れ(20): 検出の連続性・フェーズの分離・テンポ ──
+  (()=>{
+    let s=2;
+    if(sampledN&&poses.length/sampledN>=0.9)s+=0.5; // 骨格が安定して検出できている
+    // フェーズが明確に分かれている（各フェーズ間に2フレーム以上の間隔）＝メリハリのある動き
+    const distinct=(ph.startIdx-ph.loadIdx>=2)&&(ph.impactIdx-ph.startIdx>=2)&&(ph.followIdx-ph.impactIdx>=2);
+    if(distinct)s+=1;
+    else if(ph.loadIdx<ph.startIdx&&ph.startIdx<ph.impactIdx&&ph.impactIdx<ph.followIdx)s+=0.5;
+    // テンポ: ゆったり構えて（テイクバック長め）鋭く振る（スイング短く）
+    const tLoad=(poses[ph.startIdx].time??0)-(poses[ph.loadIdx].time??0);
+    const tSwing=(poses[ph.impactIdx].time??0)-(poses[ph.startIdx].time??0);
+    if(tSwing>0){
+      if(tLoad>=tSwing*1.2)s+=1;
+      else if(tLoad>=tSwing*0.8)s+=0.5;
+    }
+    R.flow=c15(s);
+  })();
+
+  return R;
+}
+
+// ============================================================
+// AI自動解析（2段階サンプリング）
+// ============================================================
+async function autoAnalyze(){
+  isAnalyzing=true;
+  const ov=document.getElementById('analyzeOverlay');
+  try{
+    await autoAnalyzeInner(ov);
+  }catch(e){
+    console.error('解析エラー:',e);
+    alert('⚠️ 解析中にエラーが発生しました: '+e.message+'\n手動で星をクリックして採点することもできます。');
+  }finally{
+    ov.style.display='none';
+    isAnalyzing=false;
+  }
+}
+async function autoAnalyzeInner(ov){
+  ov.style.display='flex';
+  setProgress(0,'動画を解析しています...','24フレームをサンプリングして姿勢を検出します');
+  const fc=document.createElement('canvas');fc.width=256;fc.height=256;
+  const fx=fc.getContext('2d');
+  const dur=videoEl.duration,N=24,poses=[];
+  let sampledN=N;
+  for(let i=0;i<N;i++){
+    const t=(i/(N-1))*dur;
+    setProgress(i/N*0.75,`フレーム ${i+1}/${N} を姿勢検出中...`,`動画時間: ${fmt(t)}`);
+    try{await seekTo(videoEl,t);fx.drawImage(videoEl,0,0,256,256);const r=await poseDetector.estimatePoses(fc);if(r.length>0)poses.push({time:t,keypoints:r[0].keypoints});}
+    catch(e){console.warn(e);}
+    await sleep(30);
+  }
+  const isr=isRightBat();
+  let phases=detectSwingPhases(poses,isr);
+  // スイング区間の高密度再サンプリング
+  if(poses.length>=8){
+    const impactT=poses[phases.impactIdx]?(poses[phases.impactIdx].time??0):dur*0.6;
+    const t0=Math.max(0,impactT-0.7),t1=Math.min(dur,impactT+0.4);
+    const M=16;sampledN+=M;
+    setProgress(0.8,'スイング区間を高精度解析中...',`${fmt(t0)}〜${fmt(t1)} を${M}フレーム追加サンプリング`);
+    for(let i=0;i<M;i++){
+      const t=t0+(i/(M-1))*(t1-t0);
+      try{await seekTo(videoEl,t);fx.drawImage(videoEl,0,0,256,256);const r=await poseDetector.estimatePoses(fc);if(r.length>0)poses.push({time:t,keypoints:r[0].keypoints});}
+      catch(e){console.warn(e);}
+      await sleep(20);
+    }
+    poses.sort((a,b)=>(a.time??0)-(b.time??0));
+    for(let i=poses.length-1;i>0;i--){if(Math.abs((poses[i].time??0)-(poses[i-1].time??0))<0.01)poses.splice(i,1);}
+    phases=detectSwingPhases(poses,isr);
+  }
+  // フェーズ写真の自動補完
+  const phaseTime=idx=>poses[idx]?(poses[idx].time??0):0;
+  const autoTimes=poses.length>=6
+    ?[phaseTime(phases.stanceIdx),phaseTime(phases.loadIdx),
+      phases.startTime??phaseTime(phases.startIdx),   // 振り出し=前足接地の補間時刻
+      phases.impactTime??phaseTime(phases.impactIdx), // インパクト=体の前を跨いだ補間時刻
+      phaseTime(phases.followIdx)]
+    :[0.05,0.22,0.38,0.52,0.88].map(r=>r*dur);
+  const capCanvas=document.createElement('canvas');
+  const capCtx=capCanvas.getContext('2d');
+  if(phaseFrames.some(f=>f===null)){
+    setProgress(0.9,'フェーズ写真をキャプチャ中...','検出したフェーズを自動補完しています');
+    for(let pi=0;pi<PHASE_LABELS.length;pi++){
+      if(phaseFrames[pi]!==null)continue;
+      try{
+        await seekTo(videoEl,autoTimes[pi]);
+        capCanvas.width=videoEl.videoWidth||640;capCanvas.height=videoEl.videoHeight||360;
+        capCtx.drawImage(videoEl,0,0,capCanvas.width,capCanvas.height);
+        phaseFrames[pi]={label:PHASE_LABELS[pi],time:autoTimes[pi],dataUrl:capCanvas.toDataURL('image/jpeg',0.7)};
+      }catch(e){console.warn(e);}
+      await sleep(20);
+    }
+    buildPhaseRows();
+  }
+  setProgress(0.95,'採点しています...','6項目を自動評価中');
+  await sleep(300);
+  const computed=computeAutoScores(poses,isr,phases,sampledN);
+  autoScores={};
+  Object.entries(computed).forEach(([id,val])=>{if(val!==null){autoScores[id]=true;scores[id]=val;renderStars(id);}});
+  updateTotalScore();
+  // ── スイング軌跡データを構築（テイクバック〜フォローの手首位置） ──
+  const wnName=isr?'right_wrist':'left_wrist';
+  const trajPts=[];
+  for(let i=phases.loadIdx;i<=phases.followIdx&&i<poses.length;i++){
+    const k=poses[i]&&poses[i].keypoints.find(p=>p.name===wnName);
+    if(k&&k.score>=0.2)trajPts.push({x:k.x,y:k.y,t:poses[i].time??0,idx:i});
+  }
+  if(trajPts.length>=2){
+    let maxSpd=1;
+    for(let i=1;i<trajPts.length;i++){
+      const dt=Math.max(1e-3,trajPts[i].t-trajPts[i-1].t);
+      maxSpd=Math.max(maxSpd,Math.hypot(trajPts[i].x-trajPts[i-1].x,trajPts[i].y-trajPts[i-1].y)/dt);
+    }
+    // 元poses配列のインデックス → 軌跡配列内の最寄り位置
+    const rel=idx=>{let best=0,bd=1e9;trajPts.forEach((p,j)=>{const d=Math.abs(p.idx-idx);if(d<bd){bd=d;best=j;}});return best;};
+    lastTrajectory={points:trajPts,maxSpd,startRel:rel(phases.startIdx),impactRel:rel(phases.impactIdx)};
+    trajVisible=true;
+    const tb=document.getElementById('trajBtn');
+    if(tb){tb.style.display='inline-block';tb.textContent='🌀 軌道 ON';}
+  }else{
+    lastTrajectory=null;
+  }
+  if(poses.length>0){const m=poses[phases.impactIdx]||poses[Math.floor(poses.length/2)];await seekTo(videoEl,m.time??0);lastImpactKps=m.keypoints;}
+  redrawOverlay();
+  setProgress(1,'採点完了！','');
+  await sleep(400);
+  ov.style.display='none';
+  // フィードバックを生成してから結果モーダルを自動表示
+  const el=document.getElementById('aiFeedback');
+  el.classList.remove('placeholder');
+  el.textContent=buildFeedback();
+  openResultModal();
+}
+
+// ============================================================
+// AIフィードバック
+// ============================================================
+function generateAIFeedback(){
+  const btn=document.getElementById('aiBtn'),icon=document.getElementById('aiIcon');
+  btn.disabled=true;icon.textContent='⏳';
+  setTimeout(()=>{
+    const el=document.getElementById('aiFeedback');
+    el.classList.remove('placeholder');
+    el.textContent=buildFeedback();
+    btn.disabled=false;icon.textContent='✨';
+  },400);
+}
+function buildFeedback(){
+  const name=document.getElementById('playerName').value||'選手';
+  const total=totalPoints();
+  const scored=ITEMS.filter(i=>scores[i.id]>0);
+  if(!scored.length)return'まだ採点データがありません。動画をアップロードしてAI自動採点するか、星をクリックして採点してください。';
+  const grade=gradeOf(total);
+  const gMsg={
+    S:'とても完成度の高いスイングです。この形を維持しながら実戦で磨きましょう。',
+    A:'良いスイングです。弱点項目をもうひと磨きすればお手本レベルに届きます。',
+    B:'基本はできています。配点の大きい項目（連動性・構え）を重点的に練習すると点が伸びます。',
+    C:'伸びしろがたくさんあります。まずは一番低い項目をひとつ選んで集中的に取り組みましょう。',
+    D:'基礎づくりの段階です。構えとテイクバックの形から順番に固めていきましょう。',
+    E:'まずはお手本の動画をよく見て、構え→テイクバック→スイングの流れをゆっくり身につけましょう。'
+  }[grade];
+  const sorted=ITEMS.map(i=>({...i,score:scores[i.id]||0,pts:itemPoints(i)})).sort((a,b)=>(b.score-a.score)||(b.weight-a.weight));
+  const best=sorted.filter(i=>i.score>=4).slice(0,3);
+  const worst=[...sorted].reverse().filter(i=>i.score>0&&i.score<=3).sort((a,b)=>(a.score-b.score)||(b.weight-a.weight)).slice(0,3);
+  const autoN=Object.values(autoScores).filter(Boolean).length;
+  const L=[];
+  L.push('━━━━━━━━━━━━━━━━━━━━━━');
+  L.push('⚾ バッティング採点レポート');
+  L.push(`選手：${name}`);
+  L.push(`総合スコア：${total.toFixed(1)}/100点（グレード：${grade}）`);
+  if(autoN>0)L.push(`🤖 ${autoN}項目はAI姿勢検出による自動採点`);
+  L.push('━━━━━━━━━━━━━━━━━━━━━━');
+  L.push('');L.push('【総合評価】');L.push(gMsg);
+  L.push('');L.push('【項目別の得点】');
+  ITEMS.forEach(i=>{
+    const st=scores[i.id]||0;
+    L.push(`・${i.name}：${'★'.repeat(st)}${'☆'.repeat(5-st)} ${itemPoints(i).toFixed(1)}/${i.weight}点${autoScores[i.id]?' 🤖':''}`);
+  });
+  if(best.length){L.push('');L.push('【良いところ 👍】');best.forEach(i=>L.push(`・${i.name}（★${i.score}）`));}
+  if(worst.length){
+    L.push('');L.push('【伸ばしどころ 📈】');
+    worst.forEach(i=>{
+      L.push(`・${i.name}（★${i.score}・配点${i.weight}点）`);
+      if(DRILLS[i.id])L.push(`  💪 おすすめ練習：${DRILLS[i.id]}`);
+    });
+  }
+  if(swingSpeedData&&swingSpeedData.kmh){
+    L.push('');L.push('【スイングスピード ⚡】');
+    L.push(`・最新計測: ${swingSpeedData.kmh} km/h（${swingSpeedData.date||''} スイング解析アプリより）`);
+    if(swingSpeedData.prev)L.push(`・前回: ${swingSpeedData.prev} km/h（${(swingSpeedData.kmh-swingSpeedData.prev)>=0?'+':''}${(swingSpeedData.kmh-swingSpeedData.prev).toFixed(1)} km/h）`);
+  }
+  const prog=buildProgressComparison(name);
+  if(prog){L.push('');L.push('【前回からの変化 📊】');prog.forEach(x=>L.push('・'+x));}
+  const oc=document.getElementById('overallComment').value.trim();
+  if(oc){L.push('');L.push('【コーチコメント】');L.push(oc);}
+  return L.join('\n');
+}
+function buildProgressComparison(name){
+  try{
+    const all=loadAllHistory();
+    const records=all[name]||[];
+    if(!records.length)return null;
+    const prev=records[records.length-1];
+    const cur=totalPoints();
+    const diff=cur-prev.total;
+    const L=[`前回（${prev.date}）: ${prev.total.toFixed(1)}点 → 今回: ${cur.toFixed(1)}点（${diff>=0?'+':''}${diff.toFixed(1)}）`];
+    const ups=[],downs=[];
+    ITEMS.forEach(item=>{
+      const a=prev.scores[item.id]||0,b=scores[item.id]||0;
+      if(b-a>=1)ups.push(`${item.name} ★${a}→★${b}`);
+      if(a-b>=1)downs.push(`${item.name} ★${a}→★${b}`);
+    });
+    if(ups.length)L.push(`📈 伸びた項目: ${ups.join('、')}`);
+    if(downs.length)L.push(`📉 下がった項目: ${downs.join('、')}`);
+    return L;
+  }catch(e){return null;}
+}
+
+// ============================================================
+// スイング解析アプリ連携
+// ============================================================
+async function fetchSwingSpeed(){
+  const name=document.getElementById('playerName').value.trim();
+  const el=document.getElementById('swingSpeedStatus');
+  el.textContent='取得中...';el.style.color='#99f6e4';
+  try{
+    const q=name?`?player=${encodeURIComponent(name)}`:'';
+    const res=await fetch(`${SWING_ANALYZER_URL}/history/data${q}`,{signal:AbortSignal.timeout(5000)});
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const d=await res.json();
+    const speeds=(d.max_speed_kmh||[]).filter(v=>v!==null);
+    if(!speeds.length){el.textContent=name?`「${name}」の計測データなし`:'計測データなし';el.style.color='#fbbf24';swingSpeedData=null;return;}
+    const kmh=speeds[speeds.length-1];
+    const prev=speeds.length>=2?speeds[speeds.length-2]:null;
+    const date=(d.labels&&d.labels[d.labels.length-1]||'').slice(0,10);
+    swingSpeedData={kmh,prev,date};
+    el.innerHTML=`⚡ <b style="color:#4ade80">${kmh} km/h</b> <small>(${date})</small>`;
+    el.style.color='#e2e8f0';
+  }catch(e){
+    el.textContent='接続失敗（スイング解析アプリを起動してください）';el.style.color='#f87171';
+    swingSpeedData=null;
+  }
+}
+
+// ============================================================
+// 履歴（localStorage / シンプル版専用キー）
+// ============================================================
+function loadAllHistory(){try{return JSON.parse(localStorage.getItem(HISTORY_KEY)||'{}');}catch(e){return{};}}
+function saveAllHistory(d){localStorage.setItem(HISTORY_KEY,JSON.stringify(d));}
+
+function saveRecord(){
+  const name=document.getElementById('playerName').value.trim();
+  if(!name){alert('選手名を入力してから記録を保存してください。');return;}
+  const total=totalPoints();
+  const date=document.getElementById('evalDate').value||new Date().toISOString().slice(0,10);
+  const all=loadAllHistory();
+  if(!all[name])all[name]=[];
+  const record={
+    date,total:parseFloat(total.toFixed(1)),grade:gradeOf(total),
+    scores:{...scores},
+    feedback:(()=>{const f=document.getElementById('aiFeedback');return f&&!f.classList.contains('placeholder')?f.textContent:'';})(),
+    memo:document.getElementById('overallComment').value||'',
+    grade_str:document.getElementById('playerGrade').value||'',
+    batting:document.getElementById('playerBatting').value||'',
+    swingSpeed:swingSpeedData?swingSpeedData.kmh:null
+  };
+  const idx=all[name].findIndex(r=>r.date===date);
+  if(idx>=0){if(!confirm(`${date}の記録がすでにあります。上書きしますか？`))return;all[name][idx]=record;}
+  else{all[name].push(record);all[name].sort((a,b)=>a.date.localeCompare(b.date));}
+  try{saveAllHistory(all);}catch(e){alert('❌ 保存に失敗しました（容量不足の可能性）');return;}
+  alert(`✅ ${name} さんの記録を保存しました！\n「📈 成長記録」で経時変化を確認できます。`);
+}
+
+function refreshPlayerSelect(){
+  const all=loadAllHistory();
+  const sel=document.getElementById('historyPlayerSelect');
+  const cur=sel.value;
+  sel.innerHTML='<option value="">— 選手を選択 —</option>';
+  Object.keys(all).sort().forEach(name=>{
+    const opt=document.createElement('option');
+    opt.value=name;opt.textContent=`${name}（${all[name].length}件）`;
+    if(name===cur)opt.selected=true;
+    sel.appendChild(opt);
+  });
+}
+function openHistoryModal(){
+  refreshPlayerSelect();
+  const name=document.getElementById('playerName').value.trim();
+  if(name){const sel=document.getElementById('historyPlayerSelect');if([...sel.options].some(o=>o.value===name))sel.value=name;}
+  renderHistory();
+  document.getElementById('historyModal').classList.add('open');
+  document.body.style.overflow='hidden';
+}
+function closeHistoryModal(){document.getElementById('historyModal').classList.remove('open');document.body.style.overflow='';}
+
+function renderHistory(){
+  const name=document.getElementById('historyPlayerSelect').value;
+  const body=document.getElementById('historyModalBody');
+  if(!name){body.innerHTML='<div class="no-history-msg">選手を選択してください</div>';return;}
+  const records=loadAllHistory()[name]||[];
+  if(!records.length){body.innerHTML='<div class="no-history-msg">記録がありません</div>';return;}
+  let rows='';
+  [...records].reverse().forEach((r,i)=>{
+    const realIdx=records.length-1-i;
+    rows+=`<tr onclick="showDetail('${esc(name)}',${realIdx})">
+      <td onclick="event.stopPropagation()"><input type="checkbox" class="hist-cmp" value="${realIdx}" onchange="updateCompareBtn()" style="cursor:pointer"></td>
+      <td>${r.date}</td>
+      <td style="font-weight:700">${r.total.toFixed(1)}点</td>
+      <td><span class="grade-badge grade-${r.grade}">${r.grade}</span></td>
+      <td>${r.swingSpeed?r.swingSpeed+'<small> km/h</small>':'—'}</td>
+      <td style="font-size:11px;color:var(--subtext);max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.memo||'—')}</td>
+    </tr>`;
+  });
+  body.innerHTML=`
+    <div class="trend-wrap">
+      <div style="font-size:12px;font-weight:700;color:var(--subtext);margin-bottom:8px">📊 スコア推移（${esc(name)}）</div>
+      ${buildTrendChart(records)}
+    </div>
+    <div>
+      <div style="font-size:12px;font-weight:700;color:var(--subtext);margin-bottom:6px">📋 評価履歴（行をクリックで詳細 / ☑️2件選んで比較）</div>
+      <table class="history-table">
+        <thead><tr><th>⚖️</th><th>日付</th><th>スコア</th><th>評価</th><th>速度</th><th>メモ</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <button class="hist-btn" id="compareBtn" onclick="compareRecords('${esc(name)}')" disabled style="margin-top:8px;background:#134e4a;color:#fff;opacity:.5">⚖️ 選んだ2件を比較する</button>
+    </div>
+    <div><button class="hist-btn hist-btn-delete" onclick="deletePlayerHistory('${esc(name)}')">🗑️ ${esc(name)}の記録を削除</button></div>
+    <div id="detailPanel"></div>`;
+}
+
+function buildTrendChart(records){
+  if(records.length<2)return'<div style="text-align:center;color:var(--subtext);font-size:12px;padding:16px">記録が2件以上になるとグラフが表示されます</div>';
+  const W=680,H=160,PL=40,PR=20,PT=15,PB=30;
+  const cW=W-PL-PR,cH=H-PT-PB;
+  const vals=records.map(r=>r.total);
+  const minV=Math.max(0,Math.min(...vals)-10),maxV=Math.min(100,Math.max(...vals)+10);
+  const xStep=cW/(records.length-1);
+  const yS=v=>(1-(v-minV)/(maxV-minV||1))*cH;
+  const pts=records.map((r,i)=>`${PL+i*xStep},${PT+yS(r.total)}`).join(' ');
+  let yAxis='';
+  [0,25,50,75,100].forEach(v=>{if(v>=minV&&v<=maxV){const y=PT+yS(v);yAxis+=`<line x1="${PL-4}" y1="${y}" x2="${PL+cW}" y2="${y}" stroke="#e2e8f0"/><text x="${PL-6}" y="${y+4}" text-anchor="end" font-size="10" fill="#94a3b8">${v}</text>`;}});
+  let dots='';
+  records.forEach((r,i)=>{
+    const x=PL+i*xStep,y=PT+yS(r.total);
+    dots+=`<circle cx="${x}" cy="${y}" r="5" fill="#0d9488" stroke="#fff" stroke-width="2"/>`;
+    if(i===0||i===records.length-1||records.length<=6)dots+=`<text x="${x}" y="${y-9}" text-anchor="middle" font-size="10" fill="#64748b">${r.total.toFixed(0)}</text>`;
+    dots+=`<text x="${x}" y="${H-3}" text-anchor="middle" font-size="9" fill="#94a3b8">${r.date.slice(5)}</text>`;
+  });
+  return`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">
+    ${yAxis}
+    <polyline points="${PL},${PT+cH} ${pts} ${PL+(records.length-1)*xStep},${PT+cH}" fill="rgba(13,148,136,.08)" stroke="none"/>
+    <polyline points="${pts}" fill="none" stroke="#0d9488" stroke-width="2.5" stroke-linejoin="round"/>
+    ${dots}
+  </svg>`;
+}
+
+// レーダーチャート（scoresB付きで2件重ね合わせ）
+function buildRadarChart(scoresA,scoresB,labelA,labelB){
+  const n=ITEMS.length,W=320,H=290,cx=W/2,cy=H/2+8,R=95;
+  const angle=i=>-Math.PI/2+(2*Math.PI*i)/n;
+  const pt=(i,v)=>{const a=angle(i),r=R*(v/5);return`${cx+Math.cos(a)*r},${cy+Math.sin(a)*r}`;};
+  let grid='';
+  for(let lv=1;lv<=5;lv++)grid+=`<polygon points="${ITEMS.map((_,i)=>pt(i,lv)).join(' ')}" fill="none" stroke="#e2e8f0"/>`;
+  let axes='';
+  ITEMS.forEach((item,i)=>{
+    const a=angle(i);
+    axes+=`<line x1="${cx}" y1="${cy}" x2="${cx+Math.cos(a)*R}" y2="${cy+Math.sin(a)*R}" stroke="#e2e8f0"/>`;
+    const lx=cx+Math.cos(a)*(R+16),ly=cy+Math.sin(a)*(R+16);
+    const anchor=Math.abs(Math.cos(a))<0.3?'middle':(Math.cos(a)>0?'start':'end');
+    axes+=`<text x="${lx}" y="${ly+3}" text-anchor="${anchor}" font-size="9" fill="#64748b">${item.name.slice(0,6)}(${item.weight})</text>`;
+  });
+  let dataSvg=`<polygon points="${ITEMS.map((it,i)=>pt(i,scoresA[it.id]||0)).join(' ')}" fill="rgba(13,148,136,.25)" stroke="#0d9488" stroke-width="2"/>`;
+  if(scoresB)dataSvg+=`<polygon points="${ITEMS.map((it,i)=>pt(i,scoresB[it.id]||0)).join(' ')}" fill="rgba(245,158,11,.2)" stroke="#f59e0b" stroke-width="2"/>`;
+  let legend='';
+  if(labelA)legend+=`<text x="10" y="14" font-size="10" font-weight="700" fill="#0d9488">■ ${labelA}</text>`;
+  if(scoresB&&labelB)legend+=`<text x="10" y="28" font-size="10" font-weight="700" fill="#f59e0b">■ ${labelB}</text>`;
+  return`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto;display:block;margin:0 auto">${grid}${axes}${dataSvg}${legend}</svg>`;
+}
+
+function showDetail(name,idx){
+  const r=(loadAllHistory()[name]||[])[idx];
+  if(!r)return;
+  let items='';
+  ITEMS.forEach(item=>{
+    const s=r.scores[item.id]||0;
+    items+=`<div style="background:#fff;border:1px solid var(--border);border-radius:6px;padding:6px 9px;font-size:11px">
+      <div style="color:var(--subtext)">${esc(item.name)}<span class="weight-badge">${item.weight}</span></div>
+      <div style="color:#f59e0b;font-size:13px">${'★'.repeat(s)}${'☆'.repeat(5-s)} <span style="color:var(--text);font-size:11px">${(item.weight*s/5).toFixed(1)}/${item.weight}点</span></div>
+    </div>`;
+  });
+  const fb=r.feedback?`<div style="margin-top:10px"><div style="font-size:11px;font-weight:700;color:var(--subtext);margin-bottom:4px">🤖 フィードバック</div><div style="font-size:12px;line-height:1.7;white-space:pre-wrap;background:#f0fdfa;border:1px solid #ccfbf1;border-radius:6px;padding:10px">${esc(r.feedback)}</div></div>`:'';
+  document.getElementById('detailPanel').innerHTML=`
+    <div class="detail-panel">
+      <h4 style="font-size:13px;font-weight:700;margin-bottom:8px">📅 ${r.date}　${r.total.toFixed(1)}/100点（${r.grade}）${r.swingSpeed?'　⚡ '+r.swingSpeed+' km/h':''}</h4>
+      ${buildRadarChart(r.scores,null,r.date)}
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:8px">${items}</div>
+      ${fb}
+    </div>`;
+  document.getElementById('detailPanel').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+function updateCompareBtn(){
+  const checks=[...document.querySelectorAll('.hist-cmp')];
+  const sel=checks.filter(c=>c.checked);
+  checks.forEach(c=>{if(!c.checked)c.disabled=sel.length>=2;});
+  const btn=document.getElementById('compareBtn');
+  if(btn){btn.disabled=sel.length!==2;btn.style.opacity=sel.length===2?'1':'.5';}
+}
+function compareRecords(name){
+  const sel=[...document.querySelectorAll('.hist-cmp:checked')].map(c=>parseInt(c.value));
+  if(sel.length!==2)return;
+  const records=loadAllHistory()[name]||[];
+  sel.sort((a,b)=>(records[a].date||'').localeCompare(records[b].date||''));
+  const rA=records[sel[0]],rB=records[sel[1]];
+  if(!rA||!rB)return;
+  let diffRows='';
+  ITEMS.forEach(item=>{
+    const a=rA.scores[item.id]||0,b=rB.scores[item.id]||0,d=b-a;
+    const arrow=d>0?`<span style="color:#15803d;font-weight:700">▲+${d}</span>`:d<0?`<span style="color:#dc2626;font-weight:700">▼${d}</span>`:`<span style="color:#94a3b8">→ 0</span>`;
+    diffRows+=`<tr><td>${esc(item.name)}<span class="weight-badge">${item.weight}</span></td><td style="text-align:center;color:#0d9488;font-weight:600">★${a}</td><td style="text-align:center;color:#f59e0b;font-weight:600">★${b}</td><td style="text-align:center">${arrow}</td></tr>`;
+  });
+  const totalDiff=rB.total-rA.total;
+  const totalArrow=totalDiff>0?`<span style="color:#15803d">▲ +${totalDiff.toFixed(1)}点 UP!</span>`:totalDiff<0?`<span style="color:#dc2626">▼ ${totalDiff.toFixed(1)}点</span>`:'変化なし';
+  document.getElementById('detailPanel').innerHTML=`
+    <div class="detail-panel">
+      <h4 style="font-size:13px;font-weight:700;margin-bottom:8px">⚖️ 比較: <span style="color:#0d9488">${rA.date}</span> vs <span style="color:#f59e0b">${rB.date}</span></h4>
+      <div style="font-size:13px;font-weight:700;margin-bottom:8px">
+        総合: <span style="color:#0d9488">${rA.total.toFixed(1)}点(${rA.grade})</span> → <span style="color:#f59e0b">${rB.total.toFixed(1)}点(${rB.grade})</span>　${totalArrow}
+      </div>
+      ${(rA.swingSpeed||rB.swingSpeed)?`<div style="font-size:12px;margin-bottom:4px">⚡ スイング速度: <b style="color:#0d9488">${rA.swingSpeed||'—'}</b> → <b style="color:#f59e0b">${rB.swingSpeed||'—'}</b> km/h</div>`:''}
+      ${buildRadarChart(rA.scores,rB.scores,rA.date,rB.date)}
+      <table class="history-table" style="margin-top:10px">
+        <thead><tr><th>評価項目</th><th style="text-align:center">${rA.date}</th><th style="text-align:center">${rB.date}</th><th style="text-align:center">変化</th></tr></thead>
+        <tbody>${diffRows}</tbody>
+      </table>
+    </div>`;
+  document.getElementById('detailPanel').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+function deletePlayerHistory(name){
+  if(!confirm(`${name}さんの記録をすべて削除しますか？`))return;
+  const all=loadAllHistory();
+  delete all[name];
+  saveAllHistory(all);
+  refreshPlayerSelect();
+  document.getElementById('historyPlayerSelect').value='';
+  renderHistory();
+}
+function exportHistory(){
+  const all=loadAllHistory();
+  if(!Object.keys(all).length){alert('記録がありません。');return;}
+  const blob=new Blob([JSON.stringify(all,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download=`バッティング採点記録_${new Date().toISOString().slice(0,10)}.json`;a.click();
+  URL.revokeObjectURL(url);
+}
+function importHistory(file){
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      const data=JSON.parse(e.target.result);
+      const all=loadAllHistory();
+      Object.entries(data).forEach(([name,records])=>{
+        if(!all[name])all[name]=[];
+        records.forEach(r=>{if(!all[name].some(x=>x.date===r.date))all[name].push(r);});
+        all[name].sort((a,b)=>a.date.localeCompare(b.date));
+      });
+      saveAllHistory(all);refreshPlayerSelect();renderHistory();
+      alert('✅ インポートが完了しました！');
+    }catch(err){alert('ファイルの読み込みに失敗しました。');}
+  };
+  reader.readAsText(file);
+}
+
+// ============================================================
+// PDF（印刷）
+// ============================================================
+function savePDF(){
+  const name=document.getElementById('playerName').value||'—';
+  const grade=document.getElementById('playerGrade').value||'—';
+  const batting=document.getElementById('playerBatting').value==='right'?'右打ち':'左打ち';
+  const date=document.getElementById('evalDate').value||new Date().toISOString().slice(0,10);
+  const total=totalPoints();
+  let rows='';
+  ITEMS.forEach(i=>{
+    const s=scores[i.id]||0;
+    rows+=`<tr><td>${esc(i.name)}（${i.weight}点）</td><td><span style="color:#f59e0b;font-size:14px">${'★'.repeat(s)}${'☆'.repeat(5-s)}</span></td><td style="font-weight:700">${itemPoints(i).toFixed(1)}点</td></tr>`;
+  });
+  const fbEl=document.getElementById('aiFeedback');
+  const fb=fbEl&&!fbEl.classList.contains('placeholder')?fbEl.textContent:'';
+  const frames=phaseFrames.filter(f=>f&&f.dataUrl);
+  const framesHTML=frames.length?`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px">${frames.map(f=>`<div style="text-align:center"><img src="${f.dataUrl}" style="width:100%;border-radius:6px;border:1px solid #e2e8f0;max-height:170px;object-fit:contain;background:#0f172a"><div style="font-size:10px;font-weight:800;color:#0f766e;margin-top:2px">${esc(f.label)}</div></div>`).join('')}</div>`:'';
+  document.getElementById('printView').innerHTML=`
+    <div class="print-header"><h1>⚾ バッティング採点レポート</h1><div style="font-size:13px;color:#64748b;margin-top:4px">シンプル版（100点満点） — ${date}</div></div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-bottom:14px;font-size:12px">
+      <div><span style="color:#64748b">選手名</span><br><b>${esc(name)}</b></div>
+      <div><span style="color:#64748b">学年</span><br><b>${esc(grade)}</b></div>
+      <div><span style="color:#64748b">打席</span><br><b>${batting}</b></div>
+      <div><span style="color:#64748b">スイング速度</span><br><b>${swingSpeedData?swingSpeedData.kmh+' km/h':'—'}</b></div>
+    </div>
+    <div style="border-radius:10px;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;color:#fff;margin-bottom:14px;background:linear-gradient(135deg,#0f766e,#134e4a)">
+      <div><div style="font-size:12px;opacity:.85">総合スコア</div><span style="font-size:30px;font-weight:900">${total.toFixed(1)}</span><span style="font-size:13px;opacity:.7"> / 100点</span></div>
+      <div style="font-size:26px;font-weight:900;background:rgba(255,255,255,.2);padding:5px 14px;border-radius:7px">${gradeOf(total)}</div>
+    </div>
+    ${framesHTML}
+    <table class="print-table"><thead><tr><th>評価項目</th><th>評価</th><th>得点</th></tr></thead><tbody>${rows}</tbody></table>
+    ${fb?`<div class="print-feedback">${esc(fb)}</div>`:''}
+    <div style="text-align:center;font-size:10px;color:#94a3b8;margin-top:16px;padding-top:10px;border-top:1px solid #e2e8f0">バッティング採点アプリ（シンプル版）v1.0</div>`;
+  window.print();
+}
+
+// ============================================================
+// 評価結果モーダル（解析後に自動表示）
+// ============================================================
+function openResultModal(){
+  const name=document.getElementById('playerName').value||'（名前未入力）';
+  const grade=document.getElementById('playerGrade').value;
+  const batting=document.getElementById('playerBatting').value==='right'?'右打ち':'左打ち';
+  const date=document.getElementById('evalDate').value;
+  const total=totalPoints();
+  let html='';
+  // 選手情報
+  html+=`<div style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:12px">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:13px">
+      <div><span style="color:var(--subtext)">選手名：</span><strong>${esc(name)}</strong></div>
+      <div><span style="color:var(--subtext)">学年：</span>${esc(grade||'—')}</div>
+      <div><span style="color:var(--subtext)">打席：</span>${batting}</div>
+      <div><span style="color:var(--subtext)">評価日：</span>${date||'—'}</div>
+    </div>
+  </div>`;
+  // スコアバナー
+  html+=`<div style="background:linear-gradient(135deg,#0f766e,#134e4a);border-radius:10px;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;color:#fff">
+    <div>
+      <div style="font-size:12px;opacity:.8">総合スコア</div>
+      <div><span style="font-size:38px;font-weight:900">${total.toFixed(1)}</span><span style="font-size:13px;opacity:.7"> / 100点</span></div>
+    </div>
+    <div style="font-size:32px;font-weight:900;background:rgba(255,255,255,.2);padding:8px 16px;border-radius:8px">${gradeOf(total)}</div>
+  </div>`;
+  // レーダーチャート
+  html+=buildRadarChart(scores,null,date||'今回');
+  // 項目別
+  html+=`<div style="display:flex;flex-direction:column;gap:6px">`;
+  ITEMS.forEach(item=>{
+    const s=scores[item.id]||0;
+    const isAuto=!!autoScores[item.id];
+    html+=`<div style="border:1px solid var(--border);border-radius:7px;padding:9px 12px;background:#fafafa;display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <div style="flex:1">
+        <div style="font-size:13px;font-weight:700">${esc(item.name)}<span class="weight-badge">${item.weight}点</span>${isAuto?'<span style="font-size:10px;background:#ccfbf1;color:#0f766e;border-radius:4px;padding:1px 5px;margin-left:5px">🤖 AI</span>':''}</div>
+      </div>
+      <div style="font-size:16px;color:${isAuto?'#0d9488':'#f59e0b'};white-space:nowrap">${'★'.repeat(s)}${'☆'.repeat(5-s)}</div>
+      <div style="font-size:13px;font-weight:800;color:var(--accent);min-width:64px;text-align:right">${itemPoints(item).toFixed(1)}/${item.weight}点</div>
+    </div>`;
+  });
+  html+='</div>';
+  // フェーズ写真
+  const validFrames=phaseFrames.filter(f=>f&&f.dataUrl);
+  if(validFrames.length>0){
+    html+=`<div><div style="font-size:12px;font-weight:700;color:var(--subtext);margin-bottom:6px">🎞 フェーズ別コマ写真</div>
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">`;
+    validFrames.forEach(f=>{
+      html+=`<div style="display:flex;flex-direction:column;align-items:center;gap:5px">
+        <div style="width:100%;background:#0f172a;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:140px">
+          <img src="${f.dataUrl}" style="width:100%;max-height:240px;object-fit:contain;display:block" alt="${esc(f.label)}">
+        </div>
+        <span style="font-size:11px;font-weight:800;color:#0f766e;background:#ccfbf1;border-radius:4px;padding:2px 8px">${esc(f.label)}</span>
+      </div>`;
+    });
+    html+='</div></div>';
+  }
+  // AIフィードバック
+  const fb=document.getElementById('aiFeedback');
+  if(fb&&!fb.classList.contains('placeholder')){
+    html+=`<div><div style="font-size:12px;font-weight:700;color:var(--subtext);margin-bottom:6px">🤖 AIフィードバック</div>
+      <div style="border:1px solid #ccfbf1;border-radius:7px;padding:12px;font-size:12px;line-height:1.8;background:#f0fdfa;white-space:pre-wrap">${esc(fb.textContent)}</div></div>`;
+  }
+  // アクション
+  html+=`<div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="action-btn btn-save" onclick="saveRecord()">💾 記録を保存</button>
+    <button class="action-btn btn-print" onclick="closeResultModal();savePDF()">📄 PDFで保存</button>
+    <button class="action-btn" style="background:#f1f5f9;border:1px solid var(--border)" onclick="closeResultModal()">閉じる</button>
+  </div>`;
+  document.getElementById('resultModalBody').innerHTML=html;
+  document.getElementById('resultModal').classList.add('open');
+  document.body.style.overflow='hidden';
+}
+function closeResultModal(){
+  document.getElementById('resultModal').classList.remove('open');
+  document.body.style.overflow='';
+}
+
+function resetAll(){
+  if(!confirm('採点内容をすべてリセットしますか？'))return;
+  ITEMS.forEach(item=>{scores[item.id]=0;autoScores[item.id]=false;renderStars(item.id);});
+  updateTotalScore();
+  ['playerName','playerGrade','overallComment'].forEach(id=>document.getElementById(id).value='');
+  const fb=document.getElementById('aiFeedback');
+  fb.textContent='動画をアップロードしてAI自動採点すると、ここにフィードバックが表示されます。';fb.classList.add('placeholder');
+  lastTrajectory=null;lastImpactKps=null;
+  const tb=document.getElementById('trajBtn');if(tb)tb.style.display='none';
+  const c=document.getElementById('skeletonCanvas');if(c)c.getContext('2d').clearRect(0,0,c.width,c.height);
+}
+</script>
+<script>
+// PWA: オフライン対応（httpsで公開されたときのみ有効）
+if('serviceWorker' in navigator && location.protocol==='https:'){navigator.serviceWorker.register('sw.js');}
+</script>
+</body>
+</html>

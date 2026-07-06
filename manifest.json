@@ -1,0 +1,15 @@
+{
+  "name": "バッティング採点アプリ",
+  "short_name": "採点",
+  "description": "スイング動画をAIが自動採点。100点満点のシンプル版と鴻江理論版。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#134e4a",
+  "theme_color": "#134e4a",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
