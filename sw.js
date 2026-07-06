@@ -1,6 +1,6 @@
 // バッティング採点アプリ Service Worker
 // アプリ本体・AIライブラリ・AIモデルをキャッシュして、圏外のグラウンドでも動くようにする
-const CACHE = 'batting-app-v1';
+const CACHE = 'batting-app-v2';
 const SHELL = [
   './',
   './index.html',

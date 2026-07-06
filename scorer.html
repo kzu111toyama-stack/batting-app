@@ -386,6 +386,10 @@ function loadVideo(file){
   if(!file)return;
   const url=URL.createObjectURL(file);
   videoEl.src=url;
+  videoEl.load();
+  // iPhone(Safari)対策: 再生するまで1コマ目が描画されず真っ黒に見えるため、
+  // 読み込み完了後にわずかにシークして最初のフレームを表示させる
+  videoEl.addEventListener('loadedmetadata',()=>{try{videoEl.currentTime=0.01;}catch(e){}},{once:true});
   document.getElementById('uploadArea').style.display='none';
   document.getElementById('videoWrap').style.display='block';
   document.getElementById('videoControls').classList.add('visible');
